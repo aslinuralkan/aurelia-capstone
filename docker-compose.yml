@@ -1,0 +1,35 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: aurelia
+      POSTGRES_PASSWORD: aurelia
+      POSTGRES_DB: aurelia
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aurelia"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  api:
+    build:
+      context: .
+      args:
+        EXTRAS: ${AURELIA_EXTRAS:-}
+    environment:
+      AURELIA_DATABASE_URL: postgresql+psycopg://aurelia:aurelia@db:5432/aurelia
+      AURELIA_SECRET_KEY: ${AURELIA_SECRET_KEY:-dev-only-change-me}
+      AURELIA_EMBEDDER: ${AURELIA_EMBEDDER:-hashing}
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pgdata:

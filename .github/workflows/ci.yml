@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        database: [sqlite, postgres]
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: aurelia
+          POSTGRES_PASSWORD: aurelia
+          POSTGRES_DB: aurelia
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U aurelia" --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      PG_URL: postgresql+psycopg://aurelia:aurelia@localhost:5432/aurelia
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - name: Migrations apply cleanly
+        if: matrix.database == 'postgres'
+        env:
+          AURELIA_DATABASE_URL: ${{ env.PG_URL }}
+        run: |
+          uv run alembic upgrade head
+          uv run alembic downgrade base
+      - name: Tests
+        run: |
+          if [ "${{ matrix.database }}" = "postgres" ]; then export AURELIA_TEST_DATABASE_URL="$PG_URL"; fi
+          uv run pytest
+      - name: Synthetic smoke experiment
+        if: matrix.database == 'sqlite'
+        run: uv run aurelia experiment --synthetic --n-boot 100 --out reports/synthetic

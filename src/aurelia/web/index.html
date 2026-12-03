@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Aurelia</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="#/recommendations">Aurelia</a>
+    <nav id="nav" hidden>
+      <a href="#/recommendations" data-i18n="nav.recs"></a>
+      <a href="#/shelf" data-i18n="nav.shelf"></a>
+    </nav>
+    <button id="lang" class="ghost" type="button">EN</button>
+  </header>
+
+  <main id="view" aria-live="polite"></main>
+
+  <template id="tpl-login">
+    <section class="card narrow">
+      <h1 data-i18n="login.title"></h1>
+      <p class="muted" data-i18n="login.privacy"></p>
+      <form id="login-form">
+        <label><span data-i18n="login.username"></span><input name="username" autocomplete="username" required minlength="3"></label>
+        <label><span data-i18n="login.password"></span><input name="password" type="password" autocomplete="current-password" required minlength="8"></label>
+        <div class="row">
+          <button type="submit" data-action="login" data-i18n="login.signin"></button>
+          <button type="submit" class="ghost" data-action="register" data-i18n="login.register"></button>
+        </div>
+        <p class="error" id="login-error" role="alert"></p>
+      </form>
+    </section>
+  </template>
+
+  <script src="/static/app.js" type="module"></script>
+</body>
+</html>

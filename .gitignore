@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Environment
+.env
+
+# Data: the UCSD Goodreads data is for academic use only and must never be committed
+# or redistributed (proposal Sections 3.4 and 8). Keep raw and processed files local.
+data/*
+!data/README.md
+reports/*
+!reports/.gitkeep
+
+# Model caches
+.cache/
+*.npy
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
