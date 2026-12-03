@@ -67,7 +67,11 @@ class SentenceBertEmbedder:
                 "or set AURELIA_EMBEDDER=hashing."
             ) from exc
         self._model = SentenceTransformer(model_name)
-        self.dim = int(self._model.get_sentence_embedding_dimension())
+        # Renamed to get_embedding_dimension in sentence-transformers 6.
+        get_dim = getattr(self._model, "get_embedding_dimension", None)
+        if get_dim is None:
+            get_dim = self._model.get_sentence_embedding_dimension
+        self.dim = int(get_dim())
         self.name = model_name
 
     def encode(self, texts: list[str]) -> np.ndarray:
