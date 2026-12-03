@@ -111,6 +111,7 @@ def load_books(books_path: Path, genres_path: Path | None, book_ids: set[str]) -
         rows.append(
             {
                 "book_id": r["book_id"],
+                "work_id": str(r.get("work_id") or ""),
                 "title": r.get("title_without_series") or r.get("title", ""),
                 "author": ",".join(a.get("author_id", "") for a in authors),
                 "description": r.get("description", ""),
@@ -120,3 +121,69 @@ def load_books(books_path: Path, genres_path: Path | None, book_ids: set[str]) -
             }
         )
     return pd.DataFrame(rows)
+
+
+def collapse_to_works(
+    editions: pd.DataFrame, interactions: pd.DataFrame
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Merge every edition and translation of a work into one catalog item.
+
+    Goodreads lists each edition as its own book, so without this the recommender would
+    suggest other editions of a book the reader already liked.
+
+    Books: the key becomes ``w<work_id>`` (or ``b<book_id>`` when a book has no work id). The
+    representative edition is the one with the most ratings; it gives the title, author,
+    description and language, falling back to another edition when a field is empty. Genres
+    are the union over editions, popularity the sum. ``edition_ids`` keeps the source ids.
+
+    Interactions: one row per (user, work). The rating is the most recent one, the timestamp
+    the earliest (so "earliest seeds" keeps its meaning) and review texts are joined.
+    """
+    ed = editions.copy()
+    ed["work_key"] = [
+        f"w{w}" if w else f"b{b}" for w, b in zip(ed["work_id"], ed["book_id"], strict=True)
+    ]
+    ed = ed.sort_values(["work_key", "popularity"], ascending=[True, False], kind="stable")
+
+    def first_nonempty(col: pd.Series) -> str:
+        for v in col:
+            if isinstance(v, str) and v.strip():
+                return v
+        return ""
+
+    grouped = ed.groupby("work_key", sort=False)
+    books = pd.DataFrame(
+        {
+            "book_id": list(grouped.groups),
+            "title": grouped["title"].agg(first_nonempty).to_numpy(),
+            "author": grouped["author"].agg(first_nonempty).to_numpy(),
+            "description": grouped["description"].agg(first_nonempty).to_numpy(),
+            "language": grouped["language"].agg(first_nonempty).to_numpy(),
+            "genres": grouped["genres"]
+            .agg(lambda gs: sorted({g for lst in gs for g in lst}))
+            .to_numpy(),
+            "popularity": grouped["popularity"].sum().to_numpy(),
+            "edition_ids": grouped["book_id"].agg(list).to_numpy(),
+        }
+    )
+
+    to_work = dict(zip(ed["book_id"], ed["work_key"], strict=True))
+    inter = interactions[interactions["book_id"].isin(to_work)].copy()
+    inter["book_id"] = inter["book_id"].map(to_work)
+    inter = inter.sort_values(["user_id", "book_id", "timestamp"], kind="stable")
+    dup = inter.duplicated(["user_id", "book_id"], keep=False)
+    single, multi = inter[~dup], inter[dup]
+    if len(multi):
+
+        def join_reviews(texts: pd.Series) -> str:
+            seen = [t for t in dict.fromkeys(texts) if isinstance(t, str) and t.strip()]
+            return "\n\n".join(seen)
+
+        g = multi.groupby(["user_id", "book_id"], sort=False)
+        merged = g.agg(
+            rating=("rating", "last"),
+            review_text=("review_text", join_reviews),
+            timestamp=("timestamp", "min"),
+        ).reset_index()
+        inter = pd.concat([single, merged[single.columns]], ignore_index=True)
+    return books, inter.reset_index(drop=True)

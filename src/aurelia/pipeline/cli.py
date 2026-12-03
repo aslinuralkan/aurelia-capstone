@@ -35,6 +35,13 @@ def cmd_prepare(args) -> None:
     inter = goodreads.load_interactions(args.interactions, args.reviews, args.max_users)
     books = goodreads.load_books(args.books, args.genres, set(inter["book_id"]))
     inter = inter[inter["book_id"].isin(set(books["book_id"]))]
+    if not args.keep_editions:
+        n_ed, n_int = len(books), len(inter)
+        books, inter = goodreads.collapse_to_works(books, inter)
+        print(
+            f"collapsed {n_ed:,} editions into {len(books):,} works; "
+            f"{n_int:,} interactions into {len(inter):,}"
+        )
     inter.to_parquet(args.out / "interactions.parquet", index=False)
     books.to_parquet(args.out / "books.parquet", index=False)
     print(f"wrote {len(inter):,} interactions and {len(books):,} books to {args.out}")
@@ -119,6 +126,7 @@ def main(argv: list[str] | None = None) -> None:
     s.add_argument("--books", type=Path, required=True)
     s.add_argument("--genres", type=Path)
     s.add_argument("--max-users", type=int)
+    s.add_argument("--keep-editions", action="store_true", help="do not merge editions into works")
     s.add_argument("--out", type=Path, default=DATA)
     s.set_defaults(func=cmd_prepare)
 

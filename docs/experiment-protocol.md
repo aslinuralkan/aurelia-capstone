@@ -16,6 +16,10 @@ compared with ratings alone, without reducing diversity or weakening privacy?
 
 * Source: UCSD Book Graph (Goodreads), see [../data/README.md](../data/README.md).
 * A rating of 4 or more counts as liked; 0 ("shelved, not rated") rows are dropped.
+* Editions and translations are merged into works (`work_id`) by `aurelia prepare`, so a
+  reader is never recommended another edition of a book they already liked. One row per
+  (user, work): the most recent rating, the earliest date added, and all review texts joined.
+  The most-rated edition gives the title and description. `--keep-editions` turns this off.
 * Review text of seed books stands in for private notes. This is a limitation (risk R2) and is
   printed at the top of every report.
 

@@ -125,3 +125,54 @@ def test_goodreads_language_codes():
     assert normalize_language("tur") == "tr"
     assert normalize_language("per") == "fa"
     assert normalize_language("") == "" and normalize_language(None) == ""
+
+
+def test_collapse_editions_to_works():
+    from aurelia.pipeline.goodreads import collapse_to_works
+
+    editions = pd.DataFrame(
+        [
+            # work 7: two editions, the second is more popular but has no description
+            ("1", "7", "Leaves of Grass", "a1", "Whitman's poems", "en", ["poetry"], 10),
+            ("2", "7", "Leaves of Grass (Deluxe)", "a1", "", "", ["classics"], 50),
+            ("3", "", "Standalone", "a2", "desc", "tr", [], 5),  # no work id
+        ],
+        columns=[
+            "book_id",
+            "work_id",
+            "title",
+            "author",
+            "description",
+            "language",
+            "genres",
+            "popularity",
+        ],
+    )
+    ts = pd.to_datetime(["2015-01-01", "2016-01-01", "2014-01-01", "2014-06-01"], utc=True)
+    inter = pd.DataFrame(
+        {
+            "user_id": ["u", "u", "v", "v"],
+            "book_id": ["1", "2", "1", "3"],
+            "rating": [3, 5, 4, 2],
+            "review_text": ["first read", "loved it on reread", "", ""],
+            "timestamp": ts,
+        }
+    )
+    books, out = collapse_to_works(editions, inter)
+
+    w = books.set_index("book_id")
+    assert set(w.index) == {"w7", "b3"}
+    assert w.loc["w7", "title"] == "Leaves of Grass (Deluxe)"  # most-rated edition
+    assert w.loc["w7", "description"] == "Whitman's poems"  # falls back to another edition
+    assert w.loc["w7", "language"] == "en"
+    assert w.loc["w7", "genres"] == ["classics", "poetry"]
+    assert w.loc["w7", "popularity"] == 60
+    assert sorted(w.loc["w7", "edition_ids"]) == ["1", "2"]
+
+    o = out.set_index(["user_id", "book_id"]).sort_index()
+    assert len(o) == 3
+    u = o.loc[("u", "w7")]
+    assert u["rating"] == 5  # the most recent rating
+    assert u["timestamp"] == ts[0]  # the earliest date added
+    assert u["review_text"] == "first read\n\nloved it on reread"
+    assert o.loc[("v", "b3"), "rating"] == 2
