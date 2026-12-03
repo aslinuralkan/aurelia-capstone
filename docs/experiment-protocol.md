@@ -20,6 +20,14 @@ compared with ratings alone, without reducing diversity or weakening privacy?
   reader is never recommended another edition of a book they already liked. One row per
   (user, work): the most recent rating, the earliest date added, and all review texts joined.
   The most-rated edition gives the title and description. `--keep-editions` turns this off.
+* The embedded book text is title, author names (from `goodreads_book_authors.json.gz`; main
+  authors only, translators and illustrators only when there is no main author), genres and
+  description. Without the authors file the author field is left empty rather than filled
+  with numeric ids.
+* Item embeddings are centred: the catalog mean is subtracted and vectors re-normalised, and
+  note embeddings are shifted by the same mean. Without this, works with no description
+  (about 22% of the poetry subset) sit close to every profile and fill the content lists.
+  Intra-list diversity is measured in the same centred space.
 * Review text of seed books stands in for private notes. This is a limitation (risk R2) and is
   printed at the top of every report.
 

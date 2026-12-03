@@ -10,7 +10,7 @@ The Google Drive links on the dataset's HTML page return 404 (checked 2026-12-03
 are served directly from the lab's server instead:
 
 * Genre subsets: https://mcauleylab.ucsd.edu/public_datasets/gdrive/goodreads/byGenre/
-* Full files and `goodreads_book_genres_initial.json.gz`:
+* Full files, `goodreads_book_genres_initial.json.gz` and `goodreads_book_authors.json.gz`:
   https://mcauleylab.ucsd.edu/public_datasets/gdrive/goodreads/
 
 ```bash
@@ -20,6 +20,7 @@ curl -LO $B/byGenre/goodreads_books_poetry.json.gz
 curl -LO $B/byGenre/goodreads_interactions_poetry.json.gz
 curl -LO $B/byGenre/goodreads_reviews_poetry.json.gz
 curl -LO $B/goodreads_book_genres_initial.json.gz
+curl -LO $B/goodreads_book_authors.json.gz   # author names; books only carry ids
 ```
 
 ```

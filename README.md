@@ -97,7 +97,8 @@ uv run aurelia prepare \
   --interactions data/raw/goodreads_interactions_poetry.json.gz \
   --reviews data/raw/goodreads_reviews_poetry.json.gz \
   --books data/raw/goodreads_books_poetry.json.gz \
-  --genres data/raw/goodreads_book_genres_initial.json.gz
+  --genres data/raw/goodreads_book_genres_initial.json.gz \
+  --authors data/raw/goodreads_book_authors.json.gz
 uv run aurelia count-eligible            # WP3 task 3.2, input to milestone M1
 AURELIA_EMBEDDER=sbert uv run aurelia embed
 AURELIA_EMBEDDER=sbert uv run aurelia experiment --out reports/poetry

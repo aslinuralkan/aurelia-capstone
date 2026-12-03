@@ -105,3 +105,16 @@ def test_mmr_skips_excluded_items():
 def test_unknown_system_raises(index):
     with pytest.raises(ValueError):
         recommend("X9", index, UserProfile())
+
+
+def test_centering_removes_shared_direction():
+    rng = np.random.default_rng(0)
+    shared = np.ones(8, dtype=np.float32)
+    emb = shared * 3 + rng.normal(size=(50, 8)).astype(np.float32)
+    emb /= np.linalg.norm(emb, axis=1, keepdims=True)
+    raw = ItemIndex.build(list(range(50)), emb, [[]] * 50, center=False)
+    cen = ItemIndex.build(list(range(50)), emb, [[]] * 50, center=True)
+    assert raw.center is None and cen.center is not None
+    assert np.allclose(np.linalg.norm(cen.embeddings, axis=1), 1.0, atol=1e-5)
+    mean_cos = lambda e: float((e @ e.T).mean())  # noqa: E731
+    assert mean_cos(cen.embeddings) < 0.1 < mean_cos(raw.embeddings)

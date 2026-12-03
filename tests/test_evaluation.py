@@ -176,3 +176,15 @@ def test_collapse_editions_to_works():
     assert u["timestamp"] == ts[0]  # the earliest date added
     assert u["review_text"] == "first read\n\nloved it on reread"
     assert o.loc[("v", "b3"), "rating"] == 2
+
+
+def test_author_field_uses_names_and_main_role():
+    from aurelia.pipeline.goodreads import author_field
+
+    names = {"1": "Rumi", "2": "Coleman Barks", "3": "Someone"}
+    authors = [{"author_id": "1", "role": ""}, {"author_id": "2", "role": "Translator"}]
+    assert author_field(authors, names) == "Rumi"
+    # only contributors with a role: keep them rather than return nothing
+    assert author_field([{"author_id": "2", "role": "Translator"}], names) == "Coleman Barks"
+    # no names table: never embed numeric ids
+    assert author_field(authors, None) == ""

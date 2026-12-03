@@ -8,6 +8,7 @@ redistribute them) and put them in ``data/raw/``. A genre subset such as *poetry
 * ``goodreads_interactions_<subset>.json.gz``  user_id, book_id, rating, date_added, ...
 * ``goodreads_reviews_<subset>.json.gz``       user_id, book_id, rating, review_text, ...
 * ``goodreads_book_genres_initial.json.gz``    optional fuzzy genre labels
+* ``goodreads_book_authors.json.gz``           optional author names (books only carry ids)
 """
 
 import gzip
@@ -97,7 +98,35 @@ def normalize_language(code: str | None) -> str:
     return _ISO3_TO_1.get(base, base[:8])
 
 
-def load_books(books_path: Path, genres_path: Path | None, book_ids: set[str]) -> pd.DataFrame:
+def load_author_names(authors_path: Path, author_ids: set[str] | None = None) -> dict[str, str]:
+    names = {}
+    for r in read_jsonl(authors_path):
+        aid = str(r.get("author_id", ""))
+        if author_ids is None or aid in author_ids:
+            names[aid] = (r.get("name") or "").strip()
+    return names
+
+
+def author_field(authors: list[dict], names: dict[str, str] | None) -> str:
+    """Names of the main authors; translators, illustrators etc. only if there is no main one.
+
+    Without a names table this returns "": raw Goodreads ids are numbers and would only add
+    noise to the text we embed.
+    """
+    if not names:
+        return ""
+    main = [a for a in authors if not (a.get("role") or "").strip()] or authors
+    out = [names.get(str(a.get("author_id", "")), "") for a in main]
+    return ", ".join(dict.fromkeys(n for n in out if n))
+
+
+def load_books(
+    books_path: Path,
+    genres_path: Path | None,
+    book_ids: set[str],
+    authors_path: Path | None = None,
+) -> pd.DataFrame:
+    names = load_author_names(authors_path) if authors_path is not None else None
     genres: dict[str, list[str]] = {}
     if genres_path is not None:
         for r in read_jsonl(genres_path):
@@ -113,7 +142,8 @@ def load_books(books_path: Path, genres_path: Path | None, book_ids: set[str]) -
                 "book_id": r["book_id"],
                 "work_id": str(r.get("work_id") or ""),
                 "title": r.get("title_without_series") or r.get("title", ""),
-                "author": ",".join(a.get("author_id", "") for a in authors),
+                "author": author_field(authors, names),
+                "author_ids": ",".join(str(a.get("author_id", "")) for a in authors),
                 "description": r.get("description", ""),
                 "language": normalize_language(r.get("language_code")),
                 "genres": genres.get(r["book_id"], []),
@@ -157,6 +187,9 @@ def collapse_to_works(
             "book_id": list(grouped.groups),
             "title": grouped["title"].agg(first_nonempty).to_numpy(),
             "author": grouped["author"].agg(first_nonempty).to_numpy(),
+            "author_ids": grouped["author_ids"].agg(first_nonempty).to_numpy()
+            if "author_ids" in ed
+            else "",
             "description": grouped["description"].agg(first_nonempty).to_numpy(),
             "language": grouped["language"].agg(first_nonempty).to_numpy(),
             "genres": grouped["genres"]

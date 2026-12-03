@@ -77,6 +77,9 @@ class ItemIndex:
     genres: list[frozenset[str]]
     popularity: np.ndarray  # (n,)
     item_sim: sparse.csr_matrix | None = None
+    # Catalog mean subtracted from item embeddings (None = not centred). Note embeddings are
+    # shifted by the same vector so items and notes stay in one space.
+    center: np.ndarray | None = None
 
     def __post_init__(self) -> None:
         self.pos = {item_id: i for i, item_id in enumerate(self.item_ids)}
@@ -103,8 +106,14 @@ class ItemIndex:
         genres: Sequence[Iterable[str]],
         likes: Iterable[tuple[object, object]] = (),
         prior_popularity: Sequence[float] | None = None,
+        center: bool = True,
     ) -> "ItemIndex":
-        """``likes`` are (user_id, item_id) pairs of training users only."""
+        """``likes`` are (user_id, item_id) pairs of training users only.
+
+        ``center`` subtracts the catalog mean from every embedding and re-normalises. Sentence
+        embeddings share a common direction (anisotropy), so short, near-empty book texts end
+        up close to every profile; centring removes that shared part.
+        """
         item_ids = list(item_ids)
         pos = {item_id: i for i, item_id in enumerate(item_ids)}
         users: dict[object, int] = {}
@@ -118,12 +127,21 @@ class ItemIndex:
         if prior_popularity is not None:
             pop += np.asarray(prior_popularity, dtype=np.float32)
         np.add.at(pop, np.asarray(i_idx, dtype=int), 1.0)
+        emb = np.asarray(embeddings, dtype=np.float32)
+        mean = None
+        if center and len(emb) > 1:
+            mean = emb.mean(axis=0)
+            emb = emb - mean
+            norms = np.linalg.norm(emb, axis=1, keepdims=True)
+            norms[norms == 0] = 1.0
+            emb = emb / norms
         return cls(
             item_ids=item_ids,
-            embeddings=np.asarray(embeddings, dtype=np.float32),
+            embeddings=emb,
             genres=[frozenset(g) for g in genres],
             popularity=pop,
             item_sim=item_item_cosine(u_idx, i_idx, n),
+            center=mean,
         )
 
 
@@ -134,15 +152,18 @@ def popularity_scores(index: ItemIndex) -> np.ndarray:
     return _minmax(np.log1p(index.popularity))
 
 
-def note_vector(profile: UserProfile) -> np.ndarray | None:
+def note_vector(profile: UserProfile, center: np.ndarray | None = None) -> np.ndarray | None:
     notes = profile.note_embeddings
     if notes is None or len(notes) == 0:
         return None
-    return _unit(np.asarray(notes, dtype=np.float32).sum(axis=0))
+    notes = np.asarray(notes, dtype=np.float32)
+    if center is not None:
+        notes = notes - center
+    return _unit(notes.sum(axis=0))
 
 
 def note_scores(index: ItemIndex, profile: UserProfile) -> np.ndarray:
-    v = note_vector(profile)
+    v = note_vector(profile, index.center)
     if v is None:
         return np.zeros(len(index), dtype=np.float32)
     return index.embeddings @ v
@@ -155,7 +176,7 @@ def content_scores(
     if profile.liked:
         v += _unit(index.embeddings[profile.liked].sum(axis=0))
     if use_notes:
-        nv = note_vector(profile)
+        nv = note_vector(profile, index.center)
         if nv is not None:
             v += eta * nv
     v = _unit(v)

@@ -33,7 +33,7 @@ def cmd_prepare(args) -> None:
 
     args.out.mkdir(parents=True, exist_ok=True)
     inter = goodreads.load_interactions(args.interactions, args.reviews, args.max_users)
-    books = goodreads.load_books(args.books, args.genres, set(inter["book_id"]))
+    books = goodreads.load_books(args.books, args.genres, set(inter["book_id"]), args.authors)
     inter = inter[inter["book_id"].isin(set(books["book_id"]))]
     if not args.keep_editions:
         n_ed, n_int = len(books), len(inter)
@@ -125,6 +125,7 @@ def main(argv: list[str] | None = None) -> None:
     s.add_argument("--reviews", type=Path)
     s.add_argument("--books", type=Path, required=True)
     s.add_argument("--genres", type=Path)
+    s.add_argument("--authors", type=Path, help="goodreads_book_authors.json.gz (author names)")
     s.add_argument("--max-users", type=int)
     s.add_argument("--keep-editions", action="store_true", help="do not merge editions into works")
     s.add_argument("--out", type=Path, default=DATA)
