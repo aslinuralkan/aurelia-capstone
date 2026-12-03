@@ -8,6 +8,13 @@ const I18N = {
     "login.privacy": "Notların yalnızca sana aittir: kimseyle paylaşılmaz, istediğin an dışa aktarabilir veya silebilirsin.",
     "login.username": "Kullanıcı adı", "login.password": "Şifre (en az 8 karakter)",
     "login.signin": "Giriş yap", "login.register": "Hesap oluştur",
+    "login.usernameHint": "3–64 karakter: harf, rakam, nokta, alt çizgi veya tire. E-posta adresi kullanma; e-postanı istemiyoruz.",
+    "err.username": "Kullanıcı adı 3–64 karakter olmalı ve yalnızca harf, rakam, nokta (.), alt çizgi (_) veya tire (-) içermeli. @ işareti kullanılamaz.",
+    "err.password": "Şifre en az 8 karakter olmalı.",
+    "err.invalid": "Girdiğin bilgilerden biri geçersiz.",
+    "err.taken": "Bu kullanıcı adı alınmış. Başka bir ad dene ya da giriş yap.",
+    "err.credentials": "Kullanıcı adı veya şifre yanlış.",
+    "err.network": "Sunucuya ulaşılamadı. Bağlantını kontrol edip tekrar dene.",
     "recs.title": "Sana önerilenler", "recs.cold": "Henüz beğendiğin bir kitap yok. Rafına birkaç kitap ekleyip puan ver ya da not yaz; öneriler hemen kişiselleşir.",
     "recs.because": "Şuna benzediği için:", "recs.notes": "Notlarımı kullan", "recs.empty": "Gösterilecek öneri yok.",
     "shelf.title": "Rafım", "shelf.search": "Kitap ara (başlık veya yazar)", "shelf.add": "Rafa ekle",
@@ -28,6 +35,13 @@ const I18N = {
     "login.privacy": "Your notes are yours: never shared, and you can export or delete them at any time.",
     "login.username": "Username", "login.password": "Password (at least 8 characters)",
     "login.signin": "Sign in", "login.register": "Create account",
+    "login.usernameHint": "3–64 characters: letters, digits, dot, underscore or hyphen. Not an e-mail address; we do not ask for your e-mail.",
+    "err.username": "The username must be 3–64 characters of letters, digits, dot (.), underscore (_) or hyphen (-). The @ sign is not allowed.",
+    "err.password": "The password must be at least 8 characters.",
+    "err.invalid": "Something you entered is not valid.",
+    "err.taken": "This username is taken. Try another one, or sign in.",
+    "err.credentials": "Wrong username or password.",
+    "err.network": "Could not reach the server. Check your connection and try again.",
     "recs.title": "Recommended for you", "recs.cold": "You have not liked any books yet. Add a few to your shelf, rate them or write a note, and your picks get personal right away.",
     "recs.because": "Because you liked", "recs.notes": "Use my notes", "recs.empty": "No recommendations to show.",
     "shelf.title": "My shelf", "shelf.search": "Search books (title or author)", "shelf.add": "Add to shelf",
@@ -62,10 +76,23 @@ async function api(path, { method = "GET", body } = {}) {
   const res = await fetch(`/api${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined });
   if (res.status === 401 && path !== "/auth/login") { logout(); throw new Error("unauthorized"); }
   if (!res.ok) {
-    const detail = await res.json().catch(() => ({}));
-    throw new Error(typeof detail.detail === "string" ? detail.detail : `HTTP ${res.status}`);
+    const body = await res.json().catch(() => ({}));
+    throw new Error(errorMessage(res.status, body.detail));
   }
   return res.status === 204 ? null : res.json();
+}
+
+// Turn API errors into a sentence the reader can act on, in the current language.
+const KNOWN_ERRORS = { "username taken": "err.taken", "wrong username or password": "err.credentials" };
+function errorMessage(status, detail) {
+  if (typeof detail === "string") return KNOWN_ERRORS[detail] ? t(KNOWN_ERRORS[detail]) : detail;
+  if (status === 422 && Array.isArray(detail)) {
+    const fields = detail.map((d) => (d.loc || []).at(-1));
+    if (fields.includes("username")) return t("err.username");
+    if (fields.includes("password")) return t("err.password");
+    return t("err.invalid");
+  }
+  return `HTTP ${status}`;
 }
 
 function applyI18n(root = document) {
@@ -108,6 +135,12 @@ function renderLogin(view) {
   view.append($("#tpl-login").content.cloneNode(true));
   applyI18n(view);
   const form = $("#login-form");
+  // Show our own sentence instead of the browser's generic "match the requested format".
+  const user = form.elements.username;
+  user.addEventListener("input", () => user.setCustomValidity(""));
+  user.addEventListener("invalid", () => {
+    if (user.validity.patternMismatch || user.validity.tooShort) user.setCustomValidity(t("err.username"));
+  });
   let action = "login";
   form.querySelectorAll("button[type=submit]").forEach((b) => b.addEventListener("click", () => { action = b.dataset.action; }));
   form.addEventListener("submit", async (e) => {
@@ -119,7 +152,7 @@ function renderLogin(view) {
       safeSet("aurelia.token", access_token);
       location.hash = "#/recommendations";
     } catch (err) {
-      $("#login-error").textContent = err.message;
+      $("#login-error").textContent = err instanceof TypeError ? t("err.network") : err.message;
     }
   });
 }

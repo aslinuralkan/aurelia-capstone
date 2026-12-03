@@ -22,6 +22,16 @@ from aurelia.users.router import router as users_router
 WEB_DIR = Path(__file__).parent / "web"
 
 
+class RevalidatedStaticFiles(StaticFiles):
+    """Static files the browser must revalidate (cheap with the ETag), so a new app.js is
+    picked up right after an update instead of a stale cached copy."""
+
+    def file_response(self, *args, **kwargs):
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     configure_logging()
@@ -56,11 +66,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"status": "ok", "version": __version__, "embedder": app.state.embedder.name}
 
     if settings.serve_web and WEB_DIR.exists():
-        app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
+        app.mount("/static", RevalidatedStaticFiles(directory=WEB_DIR), name="static")
 
         @app.get("/", include_in_schema=False)
         def index() -> FileResponse:
-            return FileResponse(WEB_DIR / "index.html")
+            return FileResponse(WEB_DIR / "index.html", headers={"Cache-Control": "no-cache"})
 
     return app
 

@@ -184,3 +184,8 @@ def test_recommendations_follow_likes_and_notes(client, auth):
     assert (
         client.get("/api/recommendations", params={"system": "Z"}, headers=auth).status_code == 422
     )
+
+
+def test_web_files_are_revalidated(client):
+    assert client.get("/").headers["cache-control"] == "no-cache"
+    assert client.get("/static/app.js").headers["cache-control"] == "no-cache"

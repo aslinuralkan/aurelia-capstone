@@ -23,7 +23,7 @@
       <h1 data-i18n="login.title"></h1>
       <p class="muted" data-i18n="login.privacy"></p>
       <form id="login-form">
-        <label><span data-i18n="login.username"></span><input name="username" autocomplete="username" required minlength="3"></label>
+        <label><span data-i18n="login.username"></span><input name="username" autocomplete="username" required minlength="3" maxlength="64" pattern="[A-Za-z0-9_.\-]+" aria-describedby="username-hint"><small id="username-hint" class="hint" data-i18n="login.usernameHint"></small></label>
         <label><span data-i18n="login.password"></span><input name="password" type="password" autocomplete="current-password" required minlength="8"></label>
         <div class="row">
           <button type="submit" data-action="login" data-i18n="login.signin"></button>
