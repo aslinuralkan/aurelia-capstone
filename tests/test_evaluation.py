@@ -115,3 +115,13 @@ def test_too_few_users_raises(toy):
         runner.run(
             runner.ExperimentConfig(tune=False), books, emb.encode(list(books.book_id)), toy, emb
         )
+
+
+def test_goodreads_language_codes():
+    from aurelia.pipeline.goodreads import normalize_language
+
+    assert normalize_language("eng") == "en"
+    assert normalize_language("en-US") == "en"
+    assert normalize_language("tur") == "tr"
+    assert normalize_language("per") == "fa"
+    assert normalize_language("") == "" and normalize_language(None) == ""

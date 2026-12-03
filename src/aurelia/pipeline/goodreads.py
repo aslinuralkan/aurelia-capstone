@@ -62,6 +62,41 @@ def load_interactions(
     return df.drop_duplicates(["user_id", "book_id"]).reset_index(drop=True)
 
 
+# Goodreads mixes ISO 639-2 codes ("eng", "tur", "spa") with locales ("en-US", "en-GB").
+_ISO3_TO_1 = {
+    "eng": "en",
+    "tur": "tr",
+    "spa": "es",
+    "por": "pt",
+    "per": "fa",
+    "fas": "fa",
+    "ara": "ar",
+    "ita": "it",
+    "fre": "fr",
+    "fra": "fr",
+    "ger": "de",
+    "deu": "de",
+    "dut": "nl",
+    "nld": "nl",
+    "ind": "id",
+    "jpn": "ja",
+    "rus": "ru",
+    "pol": "pl",
+    "swe": "sv",
+    "gre": "el",
+    "ell": "el",
+}
+
+
+def normalize_language(code: str | None) -> str:
+    """Return a two-letter code, or "" when Goodreads has no language for the book."""
+    code = (code or "").strip().lower()
+    if not code:
+        return ""
+    base = code.split("-")[0]
+    return _ISO3_TO_1.get(base, base[:8])
+
+
 def load_books(books_path: Path, genres_path: Path | None, book_ids: set[str]) -> pd.DataFrame:
     genres: dict[str, list[str]] = {}
     if genres_path is not None:
@@ -79,7 +114,7 @@ def load_books(books_path: Path, genres_path: Path | None, book_ids: set[str]) -
                 "title": r.get("title_without_series") or r.get("title", ""),
                 "author": ",".join(a.get("author_id", "") for a in authors),
                 "description": r.get("description", ""),
-                "language": (r.get("language_code") or "")[:2] or "en",
+                "language": normalize_language(r.get("language_code")),
                 "genres": genres.get(r["book_id"], []),
                 "popularity": int(r.get("ratings_count") or 0),
             }
