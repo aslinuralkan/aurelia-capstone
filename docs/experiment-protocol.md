@@ -45,8 +45,9 @@ its output is the input to milestone M1 (go / reduce scope).
 * **All** rows of evaluation users are removed before building the item-item CF matrix and
   popularity counts. Their seeds still index into the item-item matrix, which needs no row of
   their own. Nothing about a test user's hidden books can leak in.
-* Weights α, β, γ, η are tuned by grid search on validation users (H1 with notes, middle seed
-  count). λ for MMR is the smallest value whose validation NDCG@10 stays within 5% (relative)
+* Weights α, β, γ, η, ν are tuned by grid search on validation users (H1 with notes, middle
+  seed count): first α, β, γ, η with ν = 0, then η and ν together over {0, .25, .5, 1}, so
+  "notes off" (η = ν = 0) can win. λ for MMR is the smallest value whose validation NDCG@10 stays within 5% (relative)
   of H1 (objective O3). Test users are never used for tuning.
 
 ## Cases
@@ -59,6 +60,20 @@ For n ∈ {1, 3, 5} seeds and two strategies:
 Targets are all the user's other liked books. Seed books are excluded from the ranking. Only
 the review text of the seed books becomes notes.
 
+## Design changes after the first full run (logged so they are not hidden)
+
+1. v1 → v2: author names instead of ids in the embedded text, and centred embeddings
+   (diagnosis: B1 lists were 62% works without a description).
+2. v2 → v3: a separate note term ν in H1/H2 (diagnosis: notes helped B0 significantly but
+   not H1, where they only entered through the α-weighted content profile).
+
+v3 is the last change to how notes enter the model. Whatever it shows for O2 is the result.
+Outcome of v3 on the poetry subset: validation chose ν = 0 (validation NDCG@10 falls as ν
+grows: 0.1535 at ν = 0.1, 0.1482 at ν = 1), so H1 test results equal v2's and O2 is a null
+result for the hybrid. Notes do help the popularity baseline (B0+notes − B0 ≈ +0.004,
+p ≈ 0.01 at every seed count): they add personal signal where there is none, but add
+nothing once collaborative and content signals are present.
+
 ## Systems
 
 | ID | Score | With notes |
@@ -66,7 +81,7 @@ the review text of the seed books becomes notes.
 | B0 | log-popularity | + η · cos(item, mean note) |
 | B1 | cos(item, profile), profile = unit(Σ liked) | profile += η · unit(Σ notes) |
 | B2 | Σ item-item cosine over liked | + η · cos(item, mean note) |
-| H1 | α·content + β·collab + γ·genre − δ·negative (each min-max scaled) | via the content profile |
+| H1 | α·content + β·collab + γ·genre − δ·negative (each min-max scaled) | via the content profile (η) and a separate term + ν · cos(item, mean note) |
 | H2 | MMR over H1's top 100: λ·rel − (1−λ)·max sim to chosen | via H1 |
 
 ## Metrics

@@ -110,7 +110,14 @@ def tune_weights(
     for a, b, g, eta in itertools.product(
         (0.5, 1.0), (0.0, 0.5, 1.0), (0.0, 0.2), (0.25, 0.5, 1.0)
     ):
-        w = Weights(alpha=a, beta=b, gamma=g, eta=eta)
+        w = Weights(alpha=a, beta=b, gamma=g, eta=eta, nu=0.0)
+        s = mean_ndcg(w)
+        if s > best_score:
+            best, best_score = w, s
+    # Second stage: how notes enter H1 (inside the content profile, as a separate term, or
+    # both). nu = 0 and eta = 0 are in the grid, so "notes off" can win.
+    for eta, nu in itertools.product((0.0, 0.25, 0.5, 1.0), (0.0, 0.25, 0.5, 1.0)):
+        w = replace(best, eta=eta, nu=nu)
         s = mean_ndcg(w)
         if s > best_score:
             best, best_score = w, s

@@ -118,3 +118,17 @@ def test_centering_removes_shared_direction():
     assert np.allclose(np.linalg.norm(cen.embeddings, axis=1), 1.0, atol=1e-5)
     mean_cos = lambda e: float((e @ e.T).mean())  # noqa: E731
     assert mean_cos(cen.embeddings) < 0.1 < mean_cos(raw.embeddings)
+
+
+def test_h1_note_term_is_separate_and_can_be_off(index):
+    from aurelia.recommender.algorithms import score
+
+    note = l2_normalize(np.array([[0, 1, 0.1]], dtype=np.float32))  # points at cluster y
+    p = UserProfile(liked=[0], note_embeddings=note)
+    only_term = Weights(eta=0.0, nu=1.0)
+    off = Weights(eta=0.0, nu=0.0)
+    with_term = score("H1", index, p, only_term, use_notes=True)
+    without = score("H1", index, p, off, use_notes=True)
+    assert np.allclose(without, score("H1", index, p, off, use_notes=False))
+    # the note pulls cluster y up relative to the unrelated item 6
+    assert (with_term[3] - with_term[6]) > (without[3] - without[6])

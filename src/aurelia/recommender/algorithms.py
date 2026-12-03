@@ -3,11 +3,15 @@
 B0  popularity baseline
 B1  content-based (book text embeddings)
 B2  item-based collaborative filtering (Sarwar et al., 2001)
-H1  hybrid: s(u,i) = a*content + b*collab + g*genre - d*negative   (Burke, 2002)
+H1  hybrid: s(u,i) = a*content + b*collab + g*genre - d*negative [+ n*note]   (Burke, 2002)
 H2  H1 followed by MMR re-ranking (Carbonell & Goldstein, 1998)
 
 Every system runs with and without the note signal so the effect of notes can be isolated:
 * B1, H1, H2: the content profile is unit(sum liked) + eta * unit(sum notes)  (proposal 3.1)
+* H1, H2 also get a separate term nu * cos(item, mean note), min-max scaled like the other
+  terms. Through the content profile alone the note signal is diluted by alpha and by the
+  liked-book vector; the separate term lets tuning give notes their own weight (nu = 0 turns
+  it off, so validation can also decide that notes do not help).
 * B0, B2: they have no content profile, so "with notes" adds eta * cos(item, mean note).
 """
 
@@ -26,7 +30,8 @@ class Weights:
     beta: float = 0.5  # collaborative
     gamma: float = 0.2  # genre
     delta: float = 0.3  # negative (similarity to disliked books)
-    eta: float = 0.5  # note signal
+    eta: float = 0.5  # note signal inside the content profile (and for B0, B2)
+    nu: float = 0.5  # separate note term in H1/H2
     lam: float = 0.7  # MMR relevance/diversity trade-off
     mmr_pool: int = 100
 
@@ -230,6 +235,8 @@ def score(
             + w.gamma * genre_scores(index, profile)
             - w.delta * negative_scores(index, profile)
         )
+        if use_notes and w.nu:
+            s = s + w.nu * _minmax(note_scores(index, profile))
     else:
         raise ValueError(f"unknown system {system!r}; expected one of {SYSTEMS}")
     # A tiny popularity tie-break keeps rankings stable when a signal is flat (e.g. no CF data).
