@@ -11,7 +11,6 @@ Every system runs with and without the note signal so the effect of notes can be
 * B0, B2: they have no content profile, so "with notes" adds eta * cos(item, mean note).
 """
 
-from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 
@@ -81,6 +80,17 @@ class ItemIndex:
 
     def __post_init__(self) -> None:
         self.pos = {item_id: i for i, item_id in enumerate(self.item_ids)}
+        # Binary item x genre matrix, so genre scores are one sparse product per user.
+        vocab: dict[str, int] = {}
+        rows, cols = [], []
+        for i, gs in enumerate(self.genres):
+            for g in gs:
+                rows.append(i)
+                cols.append(vocab.setdefault(g, len(vocab)))
+        self.genre_matrix = sparse.csr_matrix(
+            (np.ones(len(rows), dtype=np.float32), (rows, cols)),
+            shape=(len(self.genres), max(len(vocab), 1)),
+        )
 
     def __len__(self) -> int:
         return len(self.item_ids)
@@ -159,13 +169,14 @@ def collab_scores(index: ItemIndex, profile: UserProfile) -> np.ndarray:
 
 
 def genre_scores(index: ItemIndex, profile: UserProfile) -> np.ndarray:
-    counts: Counter[str] = Counter()
-    for p in profile.liked:
-        counts.update(index.genres[p])
-    total = sum(counts.values())
+    """Share of the user's liked-genre mass that each item covers."""
+    if not profile.liked:
+        return np.zeros(len(index), dtype=np.float32)
+    counts = np.asarray(index.genre_matrix[profile.liked].sum(axis=0)).ravel()
+    total = counts.sum()
     if total == 0:
         return np.zeros(len(index), dtype=np.float32)
-    return np.array([sum(counts[g] for g in gs) / total for gs in index.genres], dtype=np.float32)
+    return (index.genre_matrix @ counts / total).astype(np.float32)
 
 
 def negative_scores(index: ItemIndex, profile: UserProfile) -> np.ndarray:
