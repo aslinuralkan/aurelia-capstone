@@ -17,6 +17,7 @@ so **note embeddings are personal data too**.
 | Note embedding | `note_embeddings` | Yes, sensitive | Recommendations, own-note search | Same as its note | Cascades with the note |
 | Book data and embeddings | `books`, `book_embeddings` | No | Catalog | — | — |
 | UCSD Goodreads data | local files only | Pseudonymous | Offline experiment | Project duration | Deleted after the project |
+| Goodreads likes loaded into the app | `catalog_likes` | Pseudonymous (new integer ids, not the dataset's) | Collaborative filtering in the local demo | Project duration | Drop the table, or delete the books |
 
 We collect no e-mail, real name, location, device ID or analytics. The web page loads no
 third-party scripts, fonts or trackers.

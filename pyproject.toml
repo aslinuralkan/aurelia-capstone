@@ -25,7 +25,7 @@ dependencies = [
 
 [project.optional-dependencies]
 # Multilingual Sentence-BERT embeddings (large download: torch + model weights).
-ml = ["sentence-transformers>=3.0"]
+ml = ["sentence-transformers>=3.0", "torch>=2.4"]
 # Offline pipeline on the UCSD Goodreads files.
 pipeline = ["pyarrow>=16"]
 # Load test (WP9, objective O4).
@@ -38,6 +38,16 @@ dev = [
   "ruff>=0.6",
   "pyarrow>=16",
 ]
+
+# In the Linux Docker image, take torch from the CPU-only index: the default PyPI wheels pull
+# several GB of CUDA libraries the API never uses. macOS keeps the PyPI wheel (MPS support).
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
 
 [project.scripts]
 aurelia = "aurelia.pipeline.cli:main"

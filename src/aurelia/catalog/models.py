@@ -36,3 +36,18 @@ class BookEmbedding(Base):
     embedding = mapped_column(EmbeddingType(EMBEDDING_DIM), nullable=False)
 
     book: Mapped[Book] = relationship(back_populates="embedding")
+
+
+class CatalogLike(Base):
+    """A like from the source dataset (e.g. Goodreads), used only for collaborative filtering.
+
+    ``source_user`` is a small integer pseudonym assigned at load time; the dataset's own user
+    ids are not stored. These rows are not app users and have no shelf, notes or account.
+    """
+
+    __tablename__ = "catalog_likes"
+
+    source_user: Mapped[int] = mapped_column(Integer, primary_key=True)
+    book_id: Mapped[int] = mapped_column(
+        ForeignKey("books.id", ondelete="CASCADE"), primary_key=True, index=True
+    )

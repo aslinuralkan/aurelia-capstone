@@ -19,11 +19,20 @@ services:
     build:
       context: .
       args:
-        EXTRAS: ${AURELIA_EXTRAS:-}
+        # Multilingual Sentence-BERT (CPU torch) and parquet support for `load-goodreads`.
+        # Set AURELIA_EXTRAS="" and AURELIA_EMBEDDER=hashing for a small image without a model.
+        EXTRAS: ${AURELIA_EXTRAS:---extra ml --extra pipeline}
     environment:
       AURELIA_DATABASE_URL: postgresql+psycopg://aurelia:aurelia@db:5432/aurelia
       AURELIA_SECRET_KEY: ${AURELIA_SECRET_KEY:-dev-only-change-me}
-      AURELIA_EMBEDDER: ${AURELIA_EMBEDDER:-hashing}
+      AURELIA_EMBEDDER: ${AURELIA_EMBEDDER:-sbert}
+      # The dataset index is large; rebuild it every 10 minutes instead of every minute.
+      AURELIA_INDEX_TTL_SECONDS: ${AURELIA_INDEX_TTL_SECONDS:-600}
+    volumes:
+      # Reuse the host's Hugging Face cache so the model is downloaded once (~470 MB).
+      - ${HOME}/.cache/huggingface:/root/.cache/huggingface
+      # Prepared dataset for `docker compose exec api aurelia load-goodreads` (read-only).
+      - ./data:/app/data:ro
     ports:
       - "8000:8000"
     depends_on:

@@ -59,12 +59,25 @@ docker compose up --build
 Open http://localhost:8000, create an account, add a few books to your shelf, rate them and
 write a note. API docs are at http://localhost:8000/api/docs.
 
-The image uses the `hashing` embedder by default so it builds fast. For the real multilingual
-Sentence-BERT model:
+The image uses the multilingual Sentence-BERT model (CPU build of torch). The model is cached
+in `~/.cache/huggingface` on the host, so it is downloaded only once. On first start the demo
+catalog, and any book or note embedded with another model, is (re-)embedded automatically.
+For a small, fast image without a model:
 
 ```bash
-AURELIA_EXTRAS="--extra ml" AURELIA_EMBEDDER=sbert docker compose up --build
+AURELIA_EXTRAS="" AURELIA_EMBEDDER=hashing docker compose up --build
 ```
+
+To use the prepared Goodreads works instead of only the 40-book demo catalog (after the
+offline steps below have written `data/processed/`):
+
+```bash
+docker compose exec api aurelia load-goodreads
+```
+
+This loads 25,409 poetry works with their precomputed embeddings, and the dataset's likes
+(under integer pseudonyms) so collaborative filtering works in the app. The data stays local:
+the dataset license forbids redistribution.
 
 Without Docker (needs a local PostgreSQL with pgvector):
 

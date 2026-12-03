@@ -1,3 +1,6 @@
+import logging
+import threading
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -22,8 +25,20 @@ WEB_DIR = Path(__file__).parent / "web"
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     configure_logging()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        # Build the recommender index in the background, so the first reader does not wait
+        # for it (a loaded dataset takes a few seconds; objective O4).
+        threading.Thread(target=_warm_up, args=(app,), daemon=True).start()
+        yield
+
     app = FastAPI(
-        title="Aurelia", version=__version__, docs_url="/api/docs", openapi_url="/api/openapi.json"
+        title="Aurelia",
+        version=__version__,
+        docs_url="/api/docs",
+        openapi_url="/api/openapi.json",
+        lifespan=lifespan,
     )
 
     engine = make_engine(settings.database_url)
@@ -48,3 +63,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return FileResponse(WEB_DIR / "index.html")
 
     return app
+
+
+def _warm_up(app: FastAPI) -> None:
+    try:
+        with app.state.sessionmaker() as db:
+            app.state.recommender.index(db)
+    except Exception:  # an empty or not yet migrated database is fine here
+        logging.getLogger(__name__).warning("could not pre-build the recommender index")

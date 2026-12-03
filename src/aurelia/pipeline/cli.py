@@ -5,6 +5,7 @@ aurelia count-eligible                                                       (WP
 aurelia embed                                                                (WP5)
 aurelia experiment [--synthetic]                                             (WP4-WP9)
 aurelia seed-db [--catalog seed/demo_catalog.json]
+aurelia load-goodreads [--data data/processed] [--no-likes]
 """
 
 import argparse
@@ -114,6 +115,43 @@ def cmd_seed_db(args) -> None:
                 added += 1
             session.commit()
     print(f"seeded {added} new books ({len(data) - added} already present) with {embedder.name}")
+    from aurelia.pipeline.dbload import reembed_stale
+
+    with session:
+        n_books, n_notes = reembed_stale(session, embedder)
+    if n_books or n_notes:
+        print(f"re-embedded {n_books} books and {n_notes} notes with {embedder.name}")
+
+
+def cmd_load_goodreads(args) -> None:
+    """Load the prepared Goodreads works (and their likes) into the app database."""
+    from aurelia.db import make_engine, make_sessionmaker
+    from aurelia.pipeline.dbload import load_catalog
+
+    settings = get_settings()
+    meta = json.loads((args.data / "book_embeddings.json").read_text())
+    expected = settings.sbert_model if settings.embedder == "sbert" else None
+    if meta["model"] != expected:
+        raise SystemExit(
+            f"book_embeddings.npy was made with {meta['model']}, but the app embeds notes with "
+            f"{settings.embedder!r}{' (' + expected + ')' if expected else ''}. Set "
+            "AURELIA_EMBEDDER=sbert, or rerun `aurelia embed` with the app's embedder."
+        )
+    books = pd.read_parquet(args.data / "books.parquet")
+    vecs = np.load(args.data / "book_embeddings.npy")
+    inter = (
+        None
+        if args.no_likes
+        else pd.read_parquet(
+            args.data / "interactions.parquet", columns=["user_id", "book_id", "rating"]
+        )
+    )
+    session = make_sessionmaker(make_engine(settings.database_url))()
+    with session:
+        n_books, n_likes = load_catalog(session, books, vecs, meta["model"], inter)
+    print(
+        f"loaded {n_books:,} books and {n_likes:,} likes ({len(books) - n_books:,} already present)"
+    )
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -155,6 +193,11 @@ def main(argv: list[str] | None = None) -> None:
     s = sub.add_parser("seed-db", help="load the demo catalog into the database")
     s.add_argument("--catalog", type=Path, default=Path("seed/demo_catalog.json"))
     s.set_defaults(func=cmd_seed_db)
+
+    s = sub.add_parser("load-goodreads", help="load prepared Goodreads works into the app database")
+    s.add_argument("--data", type=Path, default=DATA)
+    s.add_argument("--no-likes", action="store_true", help="books only, no likes for CF")
+    s.set_defaults(func=cmd_load_goodreads)
 
     args = p.parse_args(argv)
     args.func(args)
