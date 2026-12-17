@@ -14,6 +14,7 @@ from aurelia.db import make_engine, make_sessionmaker
 from aurelia.embeddings import get_embedder
 from aurelia.logging_setup import configure_logging
 from aurelia.notes.router import router as notes_router
+from aurelia.reader.router import router as reader_router
 from aurelia.recommender.router import router as recommender_router
 from aurelia.recommender.service import RecommenderService
 from aurelia.shelf.router import router as shelf_router
@@ -58,7 +59,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.embedder = get_embedder(settings)
     app.state.recommender = RecommenderService(ttl_seconds=settings.index_ttl_seconds)
 
-    for r in (users_router, catalog_router, shelf_router, notes_router, recommender_router):
+    for r in (
+        users_router,
+        catalog_router,
+        shelf_router,
+        notes_router,
+        reader_router,
+        recommender_router,
+    ):
         app.include_router(r, prefix="/api")
 
     @app.get("/api/health")

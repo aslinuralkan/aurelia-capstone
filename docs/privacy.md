@@ -13,20 +13,22 @@ so **note embeddings are personal data too**.
 | Username | `users` | Yes | Sign-in | Until account deletion | `DELETE /api/me` |
 | Password hash (scrypt, salted) | `users` | Yes | Sign-in | Until account deletion | `DELETE /api/me` |
 | Shelf items and ratings | `shelf_items` | Yes | Recommendations | Until removed | Removal, account deletion |
-| Note text | `notes` | Yes, sensitive | Reader's own use, recommendations | Until removed | Note delete, delete-all, account deletion |
+| Reading position (chapter, paragraph, share read, last read) | `shelf_items` | Yes | Open a book where the reader left off | Until removed | Removal, account deletion |
+| Note text, quoted sentence and its place | `notes` | Yes, sensitive | Reader's own use, recommendations | Until removed | Note delete, delete-all, account deletion |
 | Note embedding | `note_embeddings` | Yes, sensitive | Recommendations, own-note search | Same as its note | Cascades with the note |
 | Book data and embeddings | `books`, `book_embeddings` | No | Catalog | — | — |
 | UCSD Goodreads data | local files only | Pseudonymous | Offline experiment | Project duration | Deleted after the project |
 | Goodreads likes loaded into the app | `catalog_likes` | Pseudonymous (new integer ids, not the dataset's) | Collaborative filtering in the local demo | Project duration | Drop the table, or delete the books |
 
 We collect no e-mail, real name, location, device ID or analytics. The web page loads no
-third-party scripts, fonts or trackers.
+third-party scripts, fonts or trackers (fonts are served by the app; checked by
+`test_web_page_asks_nothing_from_other_servers`).
 
 ## 8.2 KVKK 6698 and GDPR checklist
 
 | Principle | KVKK | GDPR | How Aurelia meets it | Evidence |
 |---|---|---|---|---|
-| Lawfulness, transparency | Art. 4, 10 | Art. 5(1)(a), 13 | Sign-in screen states that notes are private and deletable | `web/app.js` (`login.privacy`) |
+| Lawfulness, transparency | Art. 4, 10 | Art. 5(1)(a), 13 | Sign-in screen states that notes are private and deletable | `web/i18n.js` (`login.privacy`) |
 | Purpose limitation | Art. 4(2)(c) | Art. 5(1)(b) | Notes are used only for the owner's recommendations and search | `recommender/service.py` |
 | Data minimisation | Art. 4(2)(ç) | Art. 5(1)(c) | Username + password hash only; no e-mail or tracking | `users/models.py` |
 | Storage limitation | Art. 7 | Art. 5(1)(e), 17 | Note, note embedding and account deletion | `notes/router.py`, `users/router.py` |

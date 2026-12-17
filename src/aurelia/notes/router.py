@@ -14,7 +14,7 @@ from aurelia.db import get_db
 from aurelia.deps import current_user, get_embedder_dep
 from aurelia.embeddings import Embedder
 from aurelia.notes.models import Note, NoteEmbedding
-from aurelia.schemas import NoteHit, NoteIn, NoteOut, NoteSearch
+from aurelia.schemas import NoteCreate, NoteHit, NoteIn, NoteOut, NoteSearch
 from aurelia.users.models import User
 
 router = APIRouter(tags=["notes"])
@@ -51,14 +51,21 @@ def list_notes_for_book(
 @router.post("/books/{book_id}/notes", response_model=NoteOut, status_code=status.HTTP_201_CREATED)
 def create_note(
     book_id: int,
-    body: NoteIn,
+    body: NoteCreate,
     user: User = Depends(current_user),
     db: Session = Depends(get_db),
     embedder: Embedder = Depends(get_embedder_dep),
 ):
     if db.get(Book, book_id) is None:
         raise HTTPException(404, "book not found")
-    note = Note(user_id=user.id, book_id=book_id, text=body.text)
+    note = Note(
+        user_id=user.id,
+        book_id=book_id,
+        text=body.text,
+        quote=body.quote,
+        chapter=body.chapter,
+        paragraph=body.paragraph,
+    )
     _embed(note, embedder)
     db.add(note)
     db.commit()

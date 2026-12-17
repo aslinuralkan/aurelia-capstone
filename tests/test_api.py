@@ -1,7 +1,13 @@
+import gzip
+import json
 import logging
+from pathlib import Path
 
+import pytest
 from sqlalchemy import func, select
 
+from aurelia.config import Settings
+from aurelia.main import WEB_DIR
 from aurelia.notes.models import Note, NoteEmbedding
 from aurelia.security import create_token, hash_password, read_token, verify_password
 from tests.conftest import book_id, signup
@@ -50,6 +56,25 @@ def test_catalog_search(client):
     assert client.get("/api/books", params={"q": "dune"}).json()[0]["title"] == "Dune"
     tr = client.get("/api/books", params={"language": "tr"}).json()
     assert [b["title"] for b in tr] == ["Kürk Mantolu Madonna"]
+
+
+def test_search_puts_title_matches_first(client):
+    titles = [b["title"] for b in client.get("/api/books", params={"q": "jane"}).json()]
+    assert titles == ["Jane Eyre", "Pride and Prejudice"]  # the second one matches its author
+
+
+@pytest.mark.parametrize(
+    "query",
+    ["kürk mantolu", "KÜRK MANTOLU", "kurk mantolu", "Madonna sabahattin", "SABAHATTİN ali"],
+)
+def test_search_forgives_case_accents_and_word_order(client, query):
+    found = client.get("/api/books", params={"q": query}).json()
+    assert [b["title"] for b in found] == ["Kürk Mantolu Madonna"]
+
+
+def test_search_treats_wildcards_as_text(client):
+    assert client.get("/api/books", params={"q": "%"}).json() == []
+    assert client.get("/api/books", params={"q": "_"}).json() == []
 
 
 def test_shelf(client, auth):
@@ -189,3 +214,91 @@ def test_recommendations_follow_likes_and_notes(client, auth):
 def test_web_files_are_revalidated(client):
     assert client.get("/").headers["cache-control"] == "no-cache"
     assert client.get("/static/app.js").headers["cache-control"] == "no-cache"
+
+
+@pytest.fixture()
+def readable(app, tmp_path, monkeypatch):
+    """Gives the first seeded book a tiny text of two chapters."""
+    from aurelia.reader import library
+
+    folder = tmp_path / "texts"
+    folder.mkdir()
+    text = {
+        "source": "Test library",
+        "source_url": "https://example.org",
+        "license": "public domain",
+        "chapters": [
+            {"title": "One", "paragraphs": ["a" * 60, "b" * 40]},
+            {"title": "Two", "paragraphs": ["c" * 100]},
+        ],
+    }
+    (folder / "t0.json.gz").write_bytes(gzip.compress(json.dumps(text).encode()))
+    monkeypatch.setattr(library, "get_settings", lambda: Settings(texts_dir=str(folder)))
+    library.has_text.cache_clear()
+    library.load_text.cache_clear()
+    yield
+    library.has_text.cache_clear()
+    library.load_text.cache_clear()
+
+
+def test_reader_serves_text_only_where_it_exists(client, auth, readable):
+    dune, other = book_id(client, "Dune"), book_id(client, "Foundation")
+    assert client.get(f"/api/books/{dune}").json()["readable"] is True
+    assert client.get(f"/api/books/{other}").json()["readable"] is False
+
+    listed = client.get("/api/books", params={"readable": True}).json()
+    assert [b["title"] for b in listed] == ["Dune"]
+
+    contents = client.get(f"/api/books/{dune}/contents", headers=auth).json()
+    assert [c["title"] for c in contents["chapters"]] == ["One", "Two"]
+    chapter = client.get(f"/api/books/{dune}/chapters/1", headers=auth).json()
+    assert chapter["paragraphs"] == ["c" * 100]
+    assert client.get(f"/api/books/{dune}/chapters/9", headers=auth).status_code == 404
+    assert client.get(f"/api/books/{other}/contents", headers=auth).status_code == 404
+    assert client.get(f"/api/books/{dune}/contents").status_code == 401
+
+
+def test_reading_position_is_saved_on_the_shelf(client, auth, readable):
+    dune = book_id(client, "Dune")
+    url = f"/api/books/{dune}/position"
+    r = client.put(url, json={"chapter": 0, "paragraph": 1}, headers=auth)
+    assert r.status_code == 200
+    assert (r.json()["status"], r.json()["progress"]) == ("reading", 0.3)
+    # Rating the book later keeps the position, and the position keeps the rating
+    client.put(f"/api/shelf/{dune}", json={"status": "read", "rating": 5}, headers=auth)
+    client.put(url, json={"chapter": 1, "paragraph": 0, "finished": True}, headers=auth)
+    item = client.get("/api/shelf", headers=auth).json()[0]
+    assert (item["status"], item["rating"], item["progress"]) == ("read", 5, 1.0)
+    assert item["chapter"] == 1
+    assert client.put(url, json={"chapter": 7, "paragraph": 0}, headers=auth).status_code == 422
+    other = signup(client, "reader2")
+    assert client.get("/api/shelf", headers=other).json() == []
+
+
+def test_note_keeps_its_quote_and_place(client, auth):
+    dune = book_id(client, "Dune")
+    body = {"text": "Korku üzerine güzel bir cümle", "quote": "Fear", "chapter": 2, "paragraph": 5}
+    note = client.post(f"/api/books/{dune}/notes", json=body, headers=auth).json()
+    assert (note["quote"], note["chapter"], note["paragraph"]) == ("Fear", 2, 5)
+    edited = client.patch(f"/api/notes/{note['id']}", json={"text": "Yeni"}, headers=auth).json()
+    assert (edited["text"], edited["quote"]) == ("Yeni", "Fear")
+    exported = client.get("/api/me/export", headers=auth).json()["notes"][0]
+    assert exported["quote"] == "Fear"
+
+
+def test_web_page_asks_nothing_from_other_servers():
+    """docs/privacy.md promises no third-party scripts, fonts or trackers."""
+    for path in (*WEB_DIR.glob("*.js"), *WEB_DIR.glob("*.css"), WEB_DIR / "index.html"):
+        text = path.read_text(encoding="utf-8").replace("http://www.w3.org/2000/svg", "")
+        assert "http://" not in text and "https://" not in text, path.name
+
+
+def test_every_shipped_text_is_a_readable_catalog_book():
+    catalog = {b["external_id"] for b in json.loads(Path("seed/demo_catalog.json").read_text())}
+    files = list(Path("seed/texts").glob("*.json.gz"))
+    assert files
+    for path in files:
+        assert path.name.removesuffix(".json.gz") in catalog
+        text = json.loads(gzip.decompress(path.read_bytes()))
+        assert text["license"] == "public domain" and text["source_url"].startswith("https://")
+        assert all(c["title"] and c["paragraphs"] for c in text["chapters"])

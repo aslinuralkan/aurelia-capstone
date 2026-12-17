@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     # How long the in-memory recommender index is reused before it is rebuilt from the DB.
     index_ttl_seconds: float = 60.0
     serve_web: bool = True
+    # Full texts of public-domain books for the in-app reader (scripts/fetch_texts.py).
+    texts_dir: str = "seed/texts"
 
 
 @lru_cache
