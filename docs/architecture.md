@@ -25,6 +25,7 @@ Offline pipeline: UCSD Goodreads → cleaning, eligible users → Sentence-BERT 
 | notes | `src/aurelia/notes` | Private notes, note embeddings, semantic search over own notes |
 | recommender | `src/aurelia/recommender` | B0, B1, B2, H1, H2 (`algorithms.py`) and serving (`service.py`) |
 | evaluation | `src/aurelia/evaluation` | Metrics, cold-start protocol, statistics, experiment runner |
+| reader | `src/aurelia/reader` | Full texts of public-domain books (`seed/texts`) and the reading position |
 | users | `src/aurelia/users` | Sign-up, sign-in, export, account deletion |
 
 `recommender/algorithms.py` is pure NumPy/SciPy and has no database code, so the **same
@@ -73,4 +74,4 @@ OpenAPI docs are served at `/api/docs`. Main endpoints:
   test for p95 ≤ 2 s at 10 clients (`loadtest/`).
 * **Security**: see [privacy.md](privacy.md).
 * **Maintainability**: module boundaries, typed code, ruff, CI on SQLite and PostgreSQL.
-* **Usability** (ISO 9241-11): three screens; see [usability-test.md](usability-test.md).
+* **Usability** (ISO 9241-11): three screens and a reader, light and dark theme; see [usability-test.md](usability-test.md).

@@ -70,6 +70,8 @@ def export_my_data(user: User = Depends(current_user), db: Session = Depends(get
                 "status": s.status,
                 "rating": s.rating,
                 "added_at": s.added_at.isoformat(),
+                "reading_progress": s.progress,
+                "last_read_at": s.last_read_at.isoformat() if s.last_read_at else None,
             }
             for s in shelf
         ],
@@ -78,6 +80,8 @@ def export_my_data(user: User = Depends(current_user), db: Session = Depends(get
                 "id": n.id,
                 "book_id": n.book_id,
                 "text": n.text,
+                "quote": n.quote,
+                "chapter": n.chapter,
                 "created_at": n.created_at.isoformat(),
                 "updated_at": n.updated_at.isoformat(),
                 "has_embedding": n.embedding is not None,

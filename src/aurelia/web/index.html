@@ -2,38 +2,36 @@
 <html lang="tr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f6f6f3">
   <title>Aurelia</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231b1916'/%3E%3Cpath d='M16 10c-3-2-6-2-9-2v14c3 0 6 0 9 2 3-2 6-2 9-2V8c-3 0-6 0-9 2zm0 0v14' fill='none' stroke='%23e3ac68' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <script>
+    // Set the theme before the first paint: the saved choice, else the system setting.
+    (function () {
+      var saved = null;
+      try { saved = localStorage.getItem("aurelia.theme"); } catch (e) { /* private mode */ }
+      var dark = saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+      document.documentElement.dataset.theme = dark ? "dark" : "light";
+    })();
+  </script>
+  <link rel="preload" href="/static/fonts/literata.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/reader.css">
 </head>
 <body>
   <header class="top">
-    <a class="brand" href="#/recommendations">Aurelia</a>
-    <nav id="nav" hidden>
-      <a href="#/recommendations" data-i18n="nav.recs"></a>
-      <a href="#/shelf" data-i18n="nav.shelf"></a>
-    </nav>
-    <button id="lang" class="ghost" type="button">EN</button>
+    <div class="top-in">
+      <a class="brand" href="#/recommendations">Aurelia</a>
+      <nav id="nav" class="nav" hidden></nav>
+      <div id="search" class="search" hidden></div>
+      <div id="tools" class="tools"></div>
+    </div>
   </header>
-
-  <main id="view" aria-live="polite"></main>
-
-  <template id="tpl-login">
-    <section class="card narrow">
-      <h1 data-i18n="login.title"></h1>
-      <p class="muted" data-i18n="login.privacy"></p>
-      <form id="login-form">
-        <label><span data-i18n="login.username"></span><input name="username" autocomplete="username" required minlength="3" maxlength="64" pattern="[A-Za-z0-9_.\-]+" aria-describedby="username-hint"><small id="username-hint" class="hint" data-i18n="login.usernameHint"></small></label>
-        <label><span data-i18n="login.password"></span><input name="password" type="password" autocomplete="current-password" required minlength="8"></label>
-        <div class="row">
-          <button type="submit" data-action="login" data-i18n="login.signin"></button>
-          <button type="submit" class="ghost" data-action="register" data-i18n="login.register"></button>
-        </div>
-        <p class="error" id="login-error" role="alert"></p>
-      </form>
-    </section>
-  </template>
-
+  <main id="view"></main>
+  <div id="reader" hidden></div>
+  <dialog id="dialog" class="dialog"></dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="/static/app.js" type="module"></script>
 </body>
 </html>

@@ -1,8 +1,10 @@
-from sqlalchemy import JSON, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, ForeignKey, Integer, String, Text, event
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from aurelia.catalog.search import fold
 from aurelia.config import get_settings
 from aurelia.db import Base, EmbeddingType
+from aurelia.reader.library import has_text
 
 EMBEDDING_DIM = get_settings().embedding_dim
 
@@ -20,10 +22,25 @@ class Book(Base):
     year: Mapped[int | None] = mapped_column(Integer)
     # Prior popularity from the source catalog (e.g. ratings count). Shelf likes are added on top.
     popularity: Mapped[int] = mapped_column(Integer, default=0)
+    # Folded copies for search (catalog/search.py), kept up to date by _set_search_keys below.
+    title_key: Mapped[str] = mapped_column(Text, default="", server_default="")
+    author_key: Mapped[str] = mapped_column(Text, default="", server_default="")
 
     embedding: Mapped["BookEmbedding | None"] = relationship(
         back_populates="book", cascade="all, delete-orphan", passive_deletes=True
     )
+
+    @property
+    def readable(self) -> bool:
+        """True when the full text is available in the app (public-domain books only)."""
+        return has_text(self.external_id)
+
+
+@event.listens_for(Book, "before_insert")
+@event.listens_for(Book, "before_update")
+def _set_search_keys(_mapper, _connection, book: Book) -> None:
+    book.title_key = fold(book.title or "")
+    book.author_key = fold(book.author or "")
 
 
 class BookEmbedding(Base):

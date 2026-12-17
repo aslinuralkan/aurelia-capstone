@@ -29,7 +29,8 @@ bootstrap CIs and paired tests (`evaluation/`). The protocol is in
 
 A FastAPI modular monolith with five modules (catalog, shelf, notes, recommender, evaluation),
 PostgreSQL + pgvector, SQLAlchemy and Alembic, all run with Docker Compose. A small web front
-end has exactly three screens: recommendations, shelf, and a book page with notes.
+end has three screens: recommendations, shelf, and a book page with notes. Public-domain books can
+also be read inside the app, where a note can be attached to a selected sentence.
 
 ```
 src/aurelia/
@@ -40,7 +41,8 @@ src/aurelia/
   recommender/   B0..H2 (pure NumPy/SciPy, shared by API and experiments) + serving
   evaluation/    metrics, cold-start protocol, statistics, experiment runner, synthetic data
   pipeline/      CLI: prepare UCSD data, count eligible users, embed, run experiments, seed DB
-  web/           the three screens (plain HTML/JS, no third-party scripts)
+  reader/        texts of public-domain books and the reading position
+  web/           the three screens and the reader (plain HTML/JS, nothing from other servers)
 alembic/         database migrations
 docs/            architecture, privacy (KVKK/GDPR), protocol, work plan, risks, usability test
 loadtest/        Locust load test for O4 (p95 ≤ 2 s at 10 clients)
@@ -89,6 +91,17 @@ uv run aurelia seed-db
 uv run uvicorn --factory aurelia.main:create_app --reload
 ```
 
+## Reading in the app
+
+Eleven books have their full text in `seed/texts/`: ten from Project Gutenberg and a selection of
+Ömer Seyfettin's stories from Turkish Wikisource. `scripts/fetch_texts.py` downloads and cleans
+them. Only add books whose copyright has expired; the script explains the rule. Books without a
+file work as before, they just have no "Start reading" button.
+
+The reader turns pages with the arrow keys, the mouse wheel, a swipe or the buttons, remembers the
+place on the shelf, and follows the light or dark theme. Select a sentence to write a note on it.
+Only the note is embedded for recommendations, not the quoted sentence.
+
 ## Tests
 
 ```bash
@@ -98,6 +111,16 @@ uv run ruff check .
 
 Tests run on SQLite by default. To run them against PostgreSQL + pgvector, set
 `AURELIA_TEST_DATABASE_URL` (CI does this).
+
+The whole app can also be checked in a real browser, with the stack running. The script makes its
+own account, goes through every screen, the reader, a phone layout, accessibility rules and error
+cases, and deletes the account at the end:
+
+```bash
+uv run scripts/e2e.py                      # installed Chrome
+uv run scripts/e2e.py --browser webkit     # Safari's engine
+uv run scripts/e2e.py --all-pages          # also turn every page of every book
+```
 
 ## Offline experiment
 

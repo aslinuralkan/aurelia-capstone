@@ -30,6 +30,7 @@ class BookOut(BaseModel):
     language: str
     genres: list[str]
     year: int | None
+    readable: bool = False  # the full text can be opened in the app
 
 
 class ShelfUpdate(BaseModel):
@@ -43,10 +44,20 @@ class ShelfItemOut(BaseModel):
     status: str
     rating: int | None
     added_at: datetime
+    chapter: int | None = None
+    paragraph: int | None = None
+    progress: float | None = None
+    last_read_at: datetime | None = None
 
 
 class NoteIn(BaseModel):
     text: str = Field(min_length=1, max_length=10_000)
+
+
+class NoteCreate(NoteIn):
+    quote: str | None = Field(default=None, max_length=4000)
+    chapter: int | None = Field(default=None, ge=0)
+    paragraph: int | None = Field(default=None, ge=0)
 
 
 class NoteOut(BaseModel):
@@ -54,6 +65,9 @@ class NoteOut(BaseModel):
     id: int
     book_id: int
     text: str
+    quote: str | None = None
+    chapter: int | None = None
+    paragraph: int | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -66,6 +80,28 @@ class NoteSearch(BaseModel):
 
 class NoteHit(NoteOut):
     score: float
+
+
+class ChapterInfo(BaseModel):
+    title: str
+    chars: int
+
+
+class BookContents(BaseModel):
+    source: str
+    source_url: str
+    chapters: list[ChapterInfo]
+
+
+class ChapterText(BaseModel):
+    title: str
+    paragraphs: list[str]
+
+
+class ReadingPosition(BaseModel):
+    chapter: int = Field(ge=0)
+    paragraph: int = Field(ge=0)
+    finished: bool = False
 
 
 class Recommendation(BaseModel):
